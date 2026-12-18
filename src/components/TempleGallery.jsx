@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { getApiBaseUrl } from '../config/apiConfig'
 
-export default function TempleGallery({ templeId, templeName }) {
+export default function TempleGallery({ templeId, templeName, showEmpty = false }) {
   const [images, setImages] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -55,7 +55,7 @@ export default function TempleGallery({ templeId, templeName }) {
   }
 
   if (!images || images.length === 0) {
-    return null
+    return showEmpty ? <p style={{ color: '#666' }}>No photos available yet.</p> : null
   }
 
   return (

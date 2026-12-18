@@ -1,14 +1,19 @@
+import { useState } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { useTempleDetail2 } from '../data/useTempleDetail2'
 import { useTempleDetailJson } from '../data/useTempleDetailJson'
 import LeafletMap from '../components/LeafletMap'
 import TempleGallery from '../components/TempleGallery'
-import TempleJsonDetails from '../components/TempleJsonDetails'
+import TempleJsonDetails, { JSON_SECTIONS, hasJsonSectionContent } from '../components/TempleJsonDetails'
 import VisitTempleButton from '../components/VisitTempleButton'
+
+const CONTENT_ID = 'temple-content'
+const sectionDomId = (id) => `temple-section-${id}`
 
 export default function TempleDetailPage() {
   const { templeId } = useParams()
   const navigate = useNavigate()
+  const [activeTab, setActiveTab] = useState('all')
 
   const { temple, status, error } = useTempleDetail2(parseInt(templeId))
   const { data: jsonData } = useTempleDetailJson(parseInt(templeId))
@@ -52,6 +57,81 @@ export default function TempleDetailPage() {
     } else {
       navigate('/')
     }
+  }
+
+  const hasCoords = !!((jsonData?.latitude && jsonData?.longitude) || (temple.lat && temple.lon))
+  const mapLat = jsonData?.latitude || temple.lat
+  const mapLng = jsonData?.longitude || temple.lon
+  const hasMedia = !!(jsonData?.media && jsonData.media.length > 0)
+
+  // Every section that has content, in display order. All of them are always rendered;
+  // the tabs are bookmarks that scroll to their section.
+  const sections = [
+    temple.location_note && {
+      id: 'overview',
+      label: 'Overview',
+      node: (
+        <section style={{ marginBottom: '3rem' }}>
+          <h2 style={{ fontSize: '1.4rem', marginBottom: '1rem', color: '#1a1a1a' }}>
+            About This Temple
+          </h2>
+          <p style={{ fontSize: '1rem', lineHeight: '1.6', color: '#333' }}>
+            {temple.location_note}
+          </p>
+        </section>
+      ),
+    },
+    hasCoords && {
+      id: 'location',
+      label: 'Location',
+      node: <LeafletMap lat={mapLat} lng={mapLng} title={`${temple.name} Location`} />,
+    },
+    {
+      id: 'media',
+      label: 'Media',
+      node: (
+        <>
+          {hasMedia && (
+            <section style={{ marginBottom: '3rem' }}>
+              <h2 style={{ fontSize: '1.4rem', marginBottom: '1rem', color: '#1a1a1a' }}>
+                Media
+              </h2>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.5rem' }}>
+                {jsonData.media.map((imageUrl, idx) => (
+                  <img
+                    key={idx}
+                    src={imageUrl}
+                    alt={`${temple.name} - ${idx + 1}`}
+                    style={{ width: '100%', height: 'auto', borderRadius: '8px', objectFit: 'cover' }}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
+          <TempleGallery
+            templeId={temple.id}
+            templeName={temple.name}
+            showEmpty={!hasMedia}
+          />
+        </>
+      ),
+    },
+    ...JSON_SECTIONS
+      .filter(({ key }) => hasJsonSectionContent(jsonData, key))
+      .map(({ key, label }) => ({
+        id: key,
+        label,
+        node: <TempleJsonDetails data={jsonData} sectionKey={key} />,
+      })),
+  ].filter(Boolean)
+
+  const tabs = [{ id: 'all', label: 'All' }, ...sections.map(({ id, label }) => ({ id, label }))]
+  const currentTab = tabs.some(t => t.id === activeTab) ? activeTab : 'all'
+
+  const handleTabClick = (id) => {
+    setActiveTab(id)
+    const targetId = id === 'all' ? CONTENT_ID : sectionDomId(id)
+    document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
   return (
@@ -138,53 +218,51 @@ export default function TempleDetailPage() {
           </div>
         </div>
 
-        {/* Description */}
-        {temple.location_note && (
-          <section style={{ marginBottom: '3rem' }}>
-            <h2 style={{ fontSize: '1.4rem', marginBottom: '1rem', color: '#1a1a1a' }}>
-              About This Temple
-            </h2>
-            <p style={{ fontSize: '1rem', lineHeight: '1.6', color: '#333' }}>
-              {temple.location_note}
-            </p>
-          </section>
-        )}
+        {/* Section Bookmarks */}
+        <nav
+          aria-label="Temple sections"
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: '0.25rem',
+            borderBottom: '2px solid #e0e0e0',
+            marginBottom: '2rem',
+          }}
+        >
+          {tabs.map(tab => {
+            const isActive = tab.id === currentTab
+            return (
+              <button
+                key={tab.id}
+                aria-current={isActive ? 'true' : undefined}
+                onClick={() => handleTabClick(tab.id)}
+                style={{
+                  flex: '0 0 auto',
+                  padding: '0.75rem 1rem',
+                  background: 'none',
+                  border: 'none',
+                  borderBottom: isActive ? '3px solid #0066cc' : '3px solid transparent',
+                  marginBottom: '-2px',
+                  cursor: 'pointer',
+                  fontSize: '1rem',
+                  fontWeight: isActive ? 600 : 400,
+                  color: isActive ? '#0066cc' : '#555',
+                }}
+              >
+                {tab.label}
+              </button>
+            )
+          })}
+        </nav>
 
-
-        {/* Map */}
-        {(jsonData?.latitude && jsonData?.longitude) || (temple.lat && temple.lon) ? (
-          <LeafletMap
-            lat={jsonData?.latitude || temple.lat}
-            lng={jsonData?.longitude || temple.lon}
-            title={`${temple.name} Location`}
-          />
-        ) : null}
-
-        {/* Media Gallery from JSON */}
-        {jsonData?.media && jsonData.media.length > 0 && (
-          <section style={{ marginBottom: '3rem' }}>
-            <h2 style={{ fontSize: '1.4rem', marginBottom: '1rem', color: '#1a1a1a' }}>
-              Media
-            </h2>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.5rem' }}>
-              {jsonData.media.map((imageUrl, idx) => (
-                <img
-                  key={idx}
-                  src={imageUrl}
-                  alt={`${temple.name} - ${idx + 1}`}
-                  style={{ width: '100%', height: 'auto', borderRadius: '8px', objectFit: 'cover' }}
-                />
-              ))}
+        {/* All sections, always shown in full */}
+        <div id={CONTENT_ID} style={{ scrollMarginTop: '1rem' }}>
+          {sections.map(({ id, node }) => (
+            <div key={id} id={sectionDomId(id)} style={{ scrollMarginTop: '1rem' }}>
+              {node}
             </div>
-          </section>
-        )}
-
-        {/* JSON Details */}
-        <TempleJsonDetails data={jsonData} />
-
-        {/* Photo Gallery */}
-        <TempleGallery templeId={temple.id} templeName={temple.name} />
-
+          ))}
+        </div>
 
         {/* Back Button */}
         <div style={{ marginTop: '3rem', paddingTop: '2rem', borderTop: '1px solid #ddd' }}>

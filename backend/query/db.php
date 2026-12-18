@@ -39,7 +39,7 @@ class Database {
         // Determine config file path based on environment
         if ($environment === 'prod') {
             // Production: load from protected folder outside web root
-            $configFile = __DIR__ . '/../../../protected/dbconfig.json';
+            $configFile = __DIR__ . '/../../../../protected/dbconfig.json';
         } else {
             // Local: load from same folder
             $configFile = __DIR__ . '/dbconfig.json';
